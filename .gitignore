@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+cache/
+*.log
+run_log.txt
+results/beto_ft2/checkpoint.pt

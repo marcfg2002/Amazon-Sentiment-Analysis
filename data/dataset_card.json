@@ -1,0 +1,25 @@
+{
+  "dataset": "SetFit/amazon_reviews_multi_es",
+  "origen": "Multilingual Amazon Reviews Corpus (Keung et al., 2020), parte en español (amazon.es)",
+  "mapeo": "1-2★ Negativo · 3★ Neutro · 4-5★ Positivo",
+  "equilibrado": "mismo número de ejemplos por clase en cada split",
+  "limpieza": "se quitan URLs, espacios redundantes, textos < 10 caracteres y duplicados; se conservan acentos, emojis y signos",
+  "conteos": {
+    "test": {
+      "Negativo": 1000,
+      "Neutro": 1000,
+      "Positivo": 1000
+    },
+    "train": {
+      "Negativo": 3000,
+      "Neutro": 3000,
+      "Positivo": 3000
+    },
+    "validation": {
+      "Negativo": 500,
+      "Neutro": 500,
+      "Positivo": 500
+    }
+  },
+  "longitud_media_palabras": 28.0
+}

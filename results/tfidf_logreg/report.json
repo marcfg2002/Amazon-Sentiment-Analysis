@@ -1,0 +1,74 @@
+{
+  "experimento": "tfidf_logreg",
+  "model_name": "TF-IDF (1-2 gramas) + LogisticRegression",
+  "modo": "ml_clasico",
+  "config": {
+    "C": 0.5,
+    "ngram_range": [
+      1,
+      2
+    ],
+    "min_df": 2
+  },
+  "parametros_totales": 88890,
+  "parametros_entrenables": 88890,
+  "n": {
+    "train": 9000,
+    "validation": 1500,
+    "test": 3000
+  },
+  "tiempo_embeddings_s": 0.0,
+  "tiempo_entrenamiento_s": 7.5,
+  "inferencia_ms_100": 5.6,
+  "validacion": {
+    "acc": 0.6493333333333333,
+    "f1_macro": 0.6483981741031026,
+    "f1_por_clase": {
+      "Negativo": 0.6814244465832531,
+      "Neutro": 0.5348360655737705,
+      "Positivo": 0.7289340101522843
+    }
+  },
+  "test": {
+    "acc": 0.6576666666666666,
+    "f1_macro": 0.6575609990092506,
+    "f1_por_clase": {
+      "Negativo": 0.6983050847457627,
+      "Neutro": 0.5515853044791142,
+      "Positivo": 0.7227926078028748
+    }
+  },
+  "classification_report_test": {
+    "Negativo": {
+      "precision": 0.6769953051643193,
+      "recall": 0.721,
+      "f1-score": 0.6983050847457627,
+      "support": 1000.0
+    },
+    "Neutro": {
+      "precision": 0.5552178318135765,
+      "recall": 0.548,
+      "f1-score": 0.5515853044791142,
+      "support": 1000.0
+    },
+    "Positivo": {
+      "precision": 0.7426160337552743,
+      "recall": 0.704,
+      "f1-score": 0.7227926078028748,
+      "support": 1000.0
+    },
+    "accuracy": 0.6576666666666666,
+    "macro avg": {
+      "precision": 0.6582763902443901,
+      "recall": 0.6576666666666667,
+      "f1-score": 0.6575609990092506,
+      "support": 3000.0
+    },
+    "weighted avg": {
+      "precision": 0.65827639024439,
+      "recall": 0.6576666666666666,
+      "f1-score": 0.6575609990092506,
+      "support": 3000.0
+    }
+  }
+}
