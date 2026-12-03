@@ -172,6 +172,7 @@ python compare.py                                            # rehacer la tabla
 | `compare.py` | Tabla comparativa, gráfica y elección del ganador |
 | `visualization.py` | Gráficas en Matplotlib |
 | `app.py` | Dashboard en Streamlit |
+| `fuentes_url.py` | Lee reseñas desde una URL: página web o fichero CSV, JSON o TXT |
 
 ### Salidas (`results/`)
 
@@ -182,14 +183,27 @@ python compare.py                                            # rehacer la tabla
 
 ### La app
 
-Puedes pegar reseñas (una por línea) o subir un CSV. La app muestra el reparto de
-sentimiento, la polaridad media (P(Positivo) − P(Negativo)), las reseñas dudosas
-(confianza < 0,5) y una tabla descargable. El modelo se carga con `@st.cache_resource` y
-siempre en `model.eval()` + `torch.no_grad()`, para que el Dropout no dé resultados distintos
-cada vez.
+Hay dos formas de darle reseñas:
 
-> No descargamos reseñas directamente de amazon.es: la web bloquea los scrapers y sus
-> condiciones de uso no lo permiten. Por eso la entrada es texto pegado o un CSV.
+- **Desde una URL** (pestaña por defecto): una página web que marque sus reseñas con
+  schema.org (`itemprop="reviewBody"`) o con atributos de reseña, o un fichero público en
+  CSV, TSV, JSON o TXT (por ejemplo, un CSV en GitHub o una hoja de Google publicada como CSV).
+  Si la página no marca sus reseñas, se analizan sus párrafos de texto. Lo hace `fuentes_url.py`.
+- **Pegando reseñas**, una por línea.
+
+La app muestra cuántas reseñas son positivas, neutras y negativas, un gráfico de reparto,
+la polaridad media (P(Positivo) − P(Negativo)), las reseñas dudosas (confianza < 0,5) y una
+tarjeta por reseña con su confianza, filtrable por sentimiento. Los resultados se pueden
+descargar en CSV. El modelo se carga con `@st.cache_resource` y siempre en `model.eval()` +
+`torch.no_grad()`, para que el Dropout no dé resultados distintos cada vez.
+
+> Amazon responde con una comprobación anti-bots a las descargas automáticas y sus condiciones
+> de uso no permiten el scraping. La app no intenta saltarse esa comprobación: si una URL de
+> Amazon llega bloqueada, lo avisa y propone pegar las reseñas a mano.
+
+```bash
+python -m pytest tests          # tests de la lectura por URL (no necesitan red)
+```
 
 ---
 
