@@ -61,8 +61,9 @@ html, body, [class*="css"], .stApp, .stMarkdown, button, input, textarea { font-
 .rev .bar { flex: 1; max-width: 140px; height: 6px; background: #eef0f3; border-radius: 9px; overflow: hidden; }
 .rev .bar i { display: block; height: 100%; background: var(--c); }
 .rev .txt { color: #1d2329; font-size: .95rem; line-height: 1.45; }
-.stTabs [data-baseweb="tab-list"] { gap: 6px; }
-.stTabs [data-baseweb="tab"] { background: #fff; border: 1px solid #e6e8ec; border-radius: 10px; padding: 8px 16px !important; }
+[data-testid="stCaptionContainer"] { opacity: 1; }
+.stTabs [role="tablist"] { gap: 6px; }
+.stTabs [role="tab"] { background: #fff; border: 1px solid #e6e8ec; border-radius: 10px; padding: 8px 16px !important; }
 .stTabs [aria-selected="true"] { background: #131921; border-color: #131921; }
 .stTabs [aria-selected="true"] p { color: #fff !important; }
 .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display: none; }

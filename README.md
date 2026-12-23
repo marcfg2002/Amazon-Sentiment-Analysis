@@ -7,6 +7,8 @@ Para ello usamos un **backbone Transformer preentrenado** y encima un **cabezal 
 hecho a mano** en PyTorch. Comparamos **una línea base clásica y 3 modelos** con el mismo
 procedimiento y elegimos el mejor con métricas.
 
+![Aplicación analizando seis reseñas](docs/app.png)
+
 ---
 
 ## 1. Por qué reseñas de Amazon
