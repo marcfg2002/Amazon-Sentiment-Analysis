@@ -1,6 +1,9 @@
 """Tests de la lectura de reseñas desde una URL (sin red: se prueban los extractores)."""
 
-from fuentes_url import desde_datos, desde_html, es_amazon, limpiar, pagina_bloqueada
+import pytest
+
+import fuentes_url
+from fuentes_url import ErrorURL, comprobar_publica, desde_datos, desde_html, es_amazon, limpiar, pagina_bloqueada
 
 
 def test_html_con_reviewbody():
@@ -34,3 +37,44 @@ def test_limpiar_quita_cortos_y_duplicados():
 def test_amazon_bloqueado():
     assert es_amazon("https://www.amazon.es/dp/123") and not es_amazon("https://example.com")
     assert pagina_bloqueada(b"<html>Enter the characters you see below ... captcha</html>")
+
+
+def test_cierre_suelto_no_corta_la_resena():
+    html = '<div><div itemprop="reviewBody">Empieza bien </p>y sigue con más texto</div></div>'.encode()
+    assert desde_html(html) == (["Empieza bien y sigue con más texto"], "reseñas")
+
+
+def test_resena_anidada_sale_una_sola_vez():
+    html = b'<div class="review-text"><span class="review-text-content">Me gusta mucho</span> Leer mas</div>'
+    assert desde_html(html)[0] == ["Me gusta mucho Leer mas"]
+
+
+def test_lista_sin_etiquetas_de_cierre():
+    assert desde_html(b"<ul><li>Primera opinion<li>Segunda opinion</ul>")[0] == ["Primera opinion", "Segunda opinion"]
+
+
+def test_atributos_sin_valor():
+    assert desde_html(b"<div class itemprop><p>Un parrafo</p></div>")[0] == ["Un parrafo"]
+
+
+def test_csv_de_excel_en_windows_1252():
+    datos = "id;texto\n1;Está muy bien, dura un año\n2;Malo\n".encode("cp1252")
+    assert desde_datos(datos, "text/csv", "https://x.com/r.csv")[0] == "Está muy bien, dura un año"
+
+
+@pytest.mark.parametrize("datos, tipo", [(b"", "text/csv"), (b"{no es json", "application/json")])
+def test_ficheros_rotos_dan_un_error_claro(datos, tipo):
+    with pytest.raises(ErrorURL):
+        desde_datos(datos, tipo, "https://x.com/r")
+
+
+@pytest.mark.parametrize("url", ["http://localhost:8501", "http://127.0.0.1/", "http://169.254.169.254/latest",
+                                 "http://10.0.0.5/", "http://[::1]/", "file:///etc/passwd", "ftp://example.com/x"])
+def test_rechaza_direcciones_no_publicas(url):
+    with pytest.raises(ErrorURL):
+        comprobar_publica(url)
+
+
+def test_rechaza_redirecciones_a_la_red_interna():
+    with pytest.raises(ErrorURL):
+        fuentes_url._RedireccionSegura().redirect_request(None, None, 302, "", {}, "http://127.0.0.1/")

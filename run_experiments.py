@@ -8,6 +8,7 @@
 Los embeddings se guardan en cache/, así que relanzar es casi instantáneo.
 """
 import argparse
+import re
 import subprocess
 import sys
 
@@ -17,6 +18,11 @@ from config import MODELOS, MODELOS_EXTRA, RESULTS_DIR
 def lanzar(cmd):
     print("\n$ " + " ".join(cmd), flush=True)
     subprocess.run([sys.executable, *cmd], check=True)
+
+
+def modelo_base(experimento: str) -> str:
+    """'beto_ft2' → 'beto': si ya ganó una versión con fine-tuning, se parte de su modelo base."""
+    return re.sub(r"_ft\d+$", "", experimento)
 
 
 def main():
@@ -40,7 +46,8 @@ def main():
     lanzar(["compare.py"])
 
     if args.finetune:
-        mejor = (RESULTS_DIR / "mejor_modelo.txt").read_text(encoding="utf-8").strip()
+        ganador = (RESULTS_DIR / "mejor_modelo.txt").read_text(encoding="utf-8").strip()
+        mejor = modelo_base(ganador)
         lanzar(["train.py", "--model", mejor, "--unfreeze-layers", str(args.ft_layers),
                 "--epochs", str(args.ft_epochs), "--patience", "2",
                 "--train-limit", str(args.ft_train_limit), *limite])

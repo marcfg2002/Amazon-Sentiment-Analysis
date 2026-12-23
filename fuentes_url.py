@@ -10,9 +10,13 @@ Acepta tres tipos de enlace:
 """
 from __future__ import annotations
 
+import csv
+import http.client
 import io
+import ipaddress
 import json
 import re
+import socket
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -40,25 +44,56 @@ class Resultado:
 
 
 # ------------------------------------------------------------------ descarga
+def comprobar_publica(url: str) -> None:
+    """Rechaza direcciones que no sean públicas (localhost, red local…).
+
+    La descarga la hace el servidor de la app: sin esta comprobación, cualquiera podría
+    usarla para leer servicios internos de la máquina donde esté desplegada.
+    """
+    try:
+        partes = urlparse(url)
+        host, puerto = partes.hostname, partes.port or (443 if partes.scheme.lower() == "https" else 80)
+    except ValueError as e:
+        raise ErrorURL("La URL no es válida.") from e
+    if partes.scheme.lower() not in ("http", "https") or not host:
+        raise ErrorURL("La URL no es válida.")
+    try:
+        ips = {info[4][0].split("%")[0] for info in socket.getaddrinfo(host, puerto, type=socket.SOCK_STREAM)}
+    except (OSError, UnicodeError) as e:
+        raise ErrorURL("No se ha podido abrir la URL. Comprueba que es pública y que está bien escrita.") from e
+    if not all(ipaddress.ip_address(ip).is_global for ip in ips):
+        raise ErrorURL("Solo se pueden analizar direcciones públicas de internet.")
+
+
+class _RedireccionSegura(urllib.request.HTTPRedirectHandler):
+    """Comprueba también el destino de cada redirección."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        comprobar_publica(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_abridor = urllib.request.build_opener(_RedireccionSegura)
+
+
 def descargar(url: str) -> tuple[bytes, str]:
     url = url.strip()
-    if not re.match(r"^https?://", url, re.IGNORECASE):
+    if "://" not in url:
         url = "https://" + url
-    if not urlparse(url).netloc:
-        raise ErrorURL("La URL no es válida.")
+    comprobar_publica(url)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "es-ES,es;q=0.9"})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:
+        with _abridor.open(req, timeout=TIMEOUT_S) as r:
             datos = r.read(MAX_BYTES + 1)
             tipo = r.headers.get("Content-Type", "")
             estado = r.status
     except urllib.error.HTTPError as e:
         raise ErrorURL(f"La página respondió con un error {e.code}.") from e
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
         raise ErrorURL("No se ha podido abrir la URL. Comprueba que es pública y que está bien escrita.") from e
     if len(datos) > MAX_BYTES:
         raise ErrorURL("El fichero pesa más de 5 MB.")
-    if estado == 202 or (es_amazon(url) and pagina_bloqueada(datos)):
+    if es_amazon(url) and (estado == 202 or pagina_bloqueada(datos)):
         raise ErrorURL(
             "Amazon no deja descargar esta página de forma automática (pide una comprobación anti-bots). "
             "Abre las reseñas en el navegador, cópialas y pégalas en la pestaña «Pegar reseñas»."
@@ -76,6 +111,14 @@ def pagina_bloqueada(datos: bytes) -> bool:
 
 
 # ------------------------------------------------------------------ ficheros de datos
+def decodificar(datos: bytes) -> str:
+    """UTF-8 y, si no lo es, Windows-1252: así guarda Excel en español muchos CSV."""
+    try:
+        return datos.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return datos.decode("cp1252", "replace")
+
+
 def _columna_texto(df: pd.DataFrame) -> str:
     preferidas = ["review_body", "reviewbody", "review", "reseña", "resena", "texto", "text", "comentario", "opinion", "body"]
     por_nombre = {c.lower().strip(): c for c in df.columns}
@@ -90,18 +133,26 @@ def _columna_texto(df: pd.DataFrame) -> str:
 
 def desde_datos(datos: bytes, tipo: str, url: str) -> list[str] | None:
     ruta = urlparse(url).path.lower()
-    texto = datos.decode("utf-8-sig", "replace")
+    texto = decodificar(datos)
     if ruta.endswith((".csv", ".tsv")) or "text/csv" in tipo:
-        df = pd.read_csv(io.StringIO(texto), sep=None, engine="python")
+        try:
+            df = pd.read_csv(io.StringIO(texto), sep=None, engine="python")
+        except (csv.Error, pd.errors.ParserError, pd.errors.EmptyDataError) as e:
+            raise ErrorURL("El CSV está vacío o no tiene un formato válido.") from e
         return df[_columna_texto(df)].dropna().astype(str).tolist()
     if ruta.endswith(".json") or "application/json" in tipo:
-        obj = json.loads(texto)
+        try:
+            obj = json.loads(texto)
+        except json.JSONDecodeError as e:
+            raise ErrorURL("El JSON no tiene un formato válido.") from e
         if isinstance(obj, dict):
             obj = next((v for v in obj.values() if isinstance(v, list)), [obj])
-        if obj and isinstance(obj[0], dict):
+        if not isinstance(obj, list):
+            obj = [obj]
+        if obj and all(isinstance(x, dict) for x in obj):
             df = pd.DataFrame(obj)
             return df[_columna_texto(df)].dropna().astype(str).tolist()
-        return [str(x) for x in obj]
+        return [x for x in obj if isinstance(x, str)]
     if ruta.endswith(".txt") or tipo.startswith("text/plain"):
         return [l for l in texto.splitlines() if l.strip()]
     return None
@@ -123,6 +174,7 @@ class _Extractor(HTMLParser):
 
     @staticmethod
     def _es_resena(attrs: dict) -> bool:
+        attrs = {k: v or "" for k, v in attrs.items()}   # <div class> llega como None
         if attrs.get("itemprop", "").lower() == "reviewbody":
             return True
         if attrs.get("data-hook", "") in ("review-body", "review-collapsed"):
@@ -139,13 +191,19 @@ class _Extractor(HTMLParser):
                 if self._pila:
                     self._pila[-1][2].append(" ")
                 return
-            self._pila.append((tag, self._es_resena(dict(attrs)), []))
+            # <p> y <li> pueden venir sin etiqueta de cierre: el siguiente cierra al anterior
+            if tag in ("p", "li") and self._pila and self._pila[-1][0] == tag:
+                self.handle_endtag(tag)
+            # Dentro de una reseña no se abre otra: si no, saldría repetida
+            es_resena = self._es_resena(dict(attrs)) and not any(r for _, r, _ in self._pila)
+            self._pila.append((tag, es_resena, []))
 
     def handle_endtag(self, tag):
         if tag in self.IGNORAR:
             self._ignorar = max(0, self._ignorar - 1)
             return
-        if not self._pila or tag not in self.BLOQUES:
+        # Un cierre suelto, sin su apertura, se ignora: si no, cerraría toda la página
+        if tag not in self.BLOQUES or not any(t == tag for t, _, _ in self._pila):
             return
         # cierra hasta la etiqueta correspondiente
         while self._pila:
@@ -160,6 +218,11 @@ class _Extractor(HTMLParser):
             if t == tag:
                 break
 
+    def close(self):
+        super().close()
+        while self._pila:          # bloques que la página dejó abiertos
+            self.handle_endtag(self._pila[-1][0])
+
     def handle_data(self, data):
         if self._ignorar or not self._pila:
             return
@@ -168,7 +231,7 @@ class _Extractor(HTMLParser):
 
 def desde_html(datos: bytes) -> tuple[list[str], str]:
     ex = _Extractor()
-    ex.feed(datos.decode("utf-8", "replace"))
+    ex.feed(decodificar(datos))
     ex.close()
     if ex.resenas:
         return ex.resenas, "reseñas"

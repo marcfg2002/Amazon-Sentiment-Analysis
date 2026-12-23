@@ -112,6 +112,10 @@ def clasificar(nombre: str, textos: list[str]) -> pd.DataFrame:
     return df
 
 
+def lista_de_resenas(textos) -> list[str]:
+    return [t.strip() for t in textos if t.strip()]
+
+
 # ------------------------------------------------------------------ barra lateral
 exps = experimentos_disponibles()
 if not exps:
@@ -181,17 +185,31 @@ with tab_url:
 with tab_texto:
     entrada = st.text_area("Una reseña por línea", EJEMPLO, height=170)
     if st.button("Analizar", type="primary", key="btn_txt"):
-        textos = [t.strip() for t in entrada.splitlines() if t.strip()]
-        origen = "texto pegado"
+        textos, origen = lista_de_resenas(entrada.splitlines()), "texto pegado"
+        if not textos:
+            st.warning("Escribe al menos una reseña.")
 
 if textos:
-    with st.spinner(f"Clasificando {len(textos)} reseñas…"):
-        st.session_state["res"] = clasificar(elegido, textos)
-        st.session_state["origen"] = origen
+    st.session_state["textos"] = textos
+    st.session_state["origen"] = origen
 
-res = st.session_state.get("res")
-if res is None:
+# Si se cambia de modelo, las mismas reseñas se vuelven a clasificar con el nuevo.
+textos = st.session_state.get("textos")
+if not textos:
     st.stop()
+if st.session_state.get("clasificado") != (elegido, textos):
+    with st.spinner(f"Clasificando {len(textos)} reseñas con {NOMBRE.get(elegido, elegido)}…"):
+        try:
+            st.session_state["res"] = clasificar(elegido, textos)
+        except (OSError, ImportError) as e:
+            st.error(f"No se ha podido cargar {NOMBRE.get(elegido, elegido)}. La primera vez hay que descargarlo "
+                     "de Hugging Face; mientras tanto puedes elegir TF-IDF en la barra lateral.")
+            st.caption(str(e).splitlines()[0])
+            st.stop()
+    st.session_state["clasificado"] = (elegido, textos)
+res = st.session_state["res"]
+origen = st.session_state["origen"]
+st.caption(f"Resultados de {NOMBRE.get(elegido, elegido)} · Origen: {origen}")
 
 # ------------------------------------------------------------------ resultados
 n = len(res)

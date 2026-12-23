@@ -17,6 +17,7 @@ Ejemplos:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import time
@@ -83,7 +84,9 @@ def calcular_embeddings(model, tokenizer, textos, batch_size, max_len):
 
 def embeddings_en_cache(nombre, split, model, tokenizer, textos, args):
     CACHE_DIR.mkdir(exist_ok=True)
-    ruta = CACHE_DIR / f"{nombre}_{split}_n{len(textos)}_len{args.max_len}.pt"
+    # La huella de los textos evita reutilizar embeddings de otra versión del dataset
+    huella = hashlib.sha256("\0".join(textos).encode("utf-8")).hexdigest()[:10]
+    ruta = CACHE_DIR / f"{nombre}_{split}_n{len(textos)}_len{args.max_len}_{huella}.pt"
     if ruta.exists():
         return torch.load(ruta), 0.0
     print(f"  Calculando embeddings de {split} ({len(textos)} textos)...")

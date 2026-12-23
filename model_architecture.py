@@ -107,7 +107,7 @@ def guardar_checkpoint(model: SentimentClassifier, ruta, extra: dict | None = No
 
 
 def cargar_checkpoint(ruta, device: str = "cpu"):
-    ck = torch.load(ruta, map_location=device, weights_only=False)
+    ck = torch.load(ruta, map_location=device, weights_only=True)
     model = SentimentClassifier(ck["model_name"], ck["hidden_dim"], ck["dropout"], ck["unfreeze_layers"])
     model.head.load_state_dict(ck["head"])
     if ck["backbone_entrenado"]:

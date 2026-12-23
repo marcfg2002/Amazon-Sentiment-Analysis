@@ -141,6 +141,8 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+Requiere Python 3.11 o posterior.
+
 ```bash
 python prepare_data.py                    # 1. descarga y prepara las reseñas → data/
 python run_experiments.py                 # 2. línea base + 3 modelos + comparativa → results/
@@ -197,12 +199,16 @@ tarjeta por reseña con su confianza, filtrable por sentimiento. Los resultados 
 descargar en CSV. El modelo se carga con `@st.cache_resource` y siempre en `model.eval()` +
 `torch.no_grad()`, para que el Dropout no dé resultados distintos cada vez.
 
+Si se cambia de modelo en la barra lateral, las mismas reseñas se vuelven a clasificar con el nuevo,
+así se pueden comparar. La lectura por URL solo acepta direcciones públicas: rechaza `localhost` y las
+redes internas, también cuando se llega a ellas por una redirección.
+
 > Amazon responde con una comprobación anti-bots a las descargas automáticas y sus condiciones
 > de uso no permiten el scraping. La app no intenta saltarse esa comprobación: si una URL de
 > Amazon llega bloqueada, lo avisa y propone pegar las reseñas a mano.
 
 ```bash
-python -m pytest tests          # tests de la lectura por URL (no necesitan red)
+python -m pytest tests          # lectura por URL, app y modelo TF-IDF (no necesitan red)
 ```
 
 ---
